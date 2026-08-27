@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_name }} — {{ display_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body data-role="{{ role }}" data-conversation-id="{{ active_conversation_id or '' }}">
+
+  <div class="app-shell">
+
+    {% if role == 'teacher' %}
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <span class="brand">{{ app_name }}</span>
+        <div class="sidebar-actions">
+          <a href="{{ url_for('add_student') }}" title="Add student">➕</a>
+          <a href="{{ url_for('change_password') }}" title="Change password">⚙️</a>
+          <a href="{{ url_for('logout') }}" title="Sign out">⏻</a>
+        </div>
+      </div>
+      <div class="contact-list" id="contactList">
+        {% for c in contacts %}
+        <div class="contact {{ 'active' if c.conversation_id == active_conversation_id else '' }}"
+             data-conversation-id="{{ c.conversation_id }}" data-student-id="{{ c.student_id }}">
+          <div class="avatar">{{ c.name[:1]|upper }}</div>
+          <div class="contact-info">
+            <div class="contact-top">
+              <span class="contact-name">{{ c.name }}</span>
+              <span class="contact-time" data-time="{{ c.last_time }}"></span>
+            </div>
+            <div class="contact-bottom">
+              <span class="contact-preview">{{ c.last_message }}</span>
+              {% if c.unread_count > 0 %}
+              <span class="unread-badge">{{ c.unread_count }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="empty-contacts">No students yet. Tap ➕ to add one.</div>
+        {% endfor %}
+      </div>
+    </aside>
+    {% endif %}
+
+    <section class="chat-panel">
+      <header class="topbar">
+        <button id="backBtn" class="back-btn">←</button>
+        <div class="topbar-info">
+          <span class="brand" id="chatTitle">
+            {% if role == 'teacher' %}
+              {% for c in contacts %}{% if c.conversation_id == active_conversation_id %}{{ c.name }}{% endif %}{% endfor %}
+            {% else %}
+              {{ app_name }}
+            {% endif %}
+          </span>
+        </div>
+        {% if role == 'student' %}
+        <span class="who">
+          <a href="{{ url_for('change_password') }}">⚙️</a>
+          <a href="{{ url_for('logout') }}">⏻</a>
+        </span>
+        {% endif %}
+      </header>
+
+      <main id="messages" class="messages">
+        {% for m in history %}
+          <div class="bubble {{ 'me' if m.sender == role else 'them' }}" data-id="{{ m.id }}">
+            {% if m.type == 'text' %}
+              <div class="text">{{ m.content }}</div>
+            {% elif m.type == 'image' %}
+              <img class="photo" src="{{ m.content }}" alt="shared photo">
+            {% elif m.type == 'file' %}
+              <a class="file-card" href="{{ m.content }}" download="{{ m.file_name }}">
+                <span class="file-icon">📄</span>
+                <span class="file-name">{{ m.file_name }}</span>
+              </a>
+            {% elif m.type == 'voice' %}
+              <audio controls src="{{ m.content }}"></audio>
+            {% endif %}
+            <div class="bubble-meta">
+              <span class="bubble-time" data-time="{{ m.time }}"></span>
+              {% if m.sender == role %}
+              <span class="ticks {{ m.status }}" data-status="{{ m.status }}">✓✓</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </main>
+      <div id="typingIndicator" class="typing-indicator" hidden>typing…</div>
+
+      {% if role == 'student' or (role == 'teacher' and active_conversation_id) %}
+      <form id="composer" class="composer" autocomplete="off">
+        <button type="button" id="attachBtn" title="Attach file">📎</button>
+        <input type="file" id="fileInput" hidden>
+        <button type="button" id="photoBtn" title="Send photo">📷</button>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
+        <input type="text" id="textInput" placeholder="Type a message…" maxlength="4000">
+        <button type="button" id="micBtn" title="Record voice note">🎤</button>
+        <button type="submit" id="sendBtn">➤</button>
+      </form>
+      {% else %}
+      <div class="no-conversation">Select a student on the left to start chatting.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+</body>
+</html>
